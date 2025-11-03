@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Zeydoo Callback Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      font-family: system-ui, Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f9fafb;
+      color: #333;
+    }
+    h1 { text-align: center; }
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: left;
+    }
+    th {
+      background: #efefef;
+    }
+    tr:nth-child(even) { background: #f9f9f9; }
+    button {
+      background: #007bff;
+      border: none;
+      color: white;
+      padding: 6px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:hover { background: #0056b3; }
+    .del-btn {
+      background: #e74c3c;
+    }
+    .del-btn:hover {
+      background: #c0392b;
+    }
+    pre {
+      background: #f4f4f4;
+      padding: 6px;
+      border-radius: 4px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>🟢 Zeydoo Callback Dashboard</h1>
+
+  <div class="controls">
+    <button id="refreshBtn">🔄 Refresh</button>
+    <button id="clearBtn">🧹 Clear Table</button>
+  </div>
+
+  <table id="callbackTable">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Received At</th>
+        <th>User ID</th>
+        <th>Offer ID</th>
+        <th>Status</th>
+        <th>Raw Data</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    const API_BASE = "https://zeydoo-webhook-server.onrender.com";
+
+    async function loadCallbacks() {
+      const tbody = document.querySelector("#callbackTable tbody");
+      tbody.innerHTML = "<tr><td colspan='7'>Loading...</td></tr>";
+
+      try {
+        const res = await fetch(`${API_BASE}/api/callbacks`);
+        const data = await res.json();
+
+        if (!data.callbacks || data.callbacks.length === 0) {
+          tbody.innerHTML = "<tr><td colspan='7'>No callbacks yet.</td></tr>";
+          return;
+        }
+
+        tbody.innerHTML = "";
+        data.callbacks.forEach(cb => {
+          const user = cb.raw.user_id || cb.raw.uid || cb.raw.sub_id || "N/A";
+          const offer = cb.raw.offer_id || cb.raw.offer || "N/A";
+          const status = cb.raw.status || "N/A";
+
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${cb.id}</td>
+            <td>${new Date(cb.receivedAt).toLocaleString()}</td>
+            <td>${user}</td>
+            <td>${offer}</td>
+            <td>${status}</td>
+            <td><pre>${JSON.stringify(cb.raw, null, 2)}</pre></td>
+            <td><button class="del-btn" onclick="deleteCallback('${cb.id}')">Delete</button></td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan='7'>Error loading data: ${e}</td></tr>`;
+      }
+    }
+
+    async function deleteCallback(id) {
+      if (!confirm(`Delete callback ${id}?`)) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/callbacks/${id}`, { method: "DELETE" });
+        if (!res.ok) throw new Error("Failed to delete");
+        alert("Deleted successfully!");
+        loadCallbacks();
+      } catch (err) {
+        alert("Error deleting callback: " + err);
+      }
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", loadCallbacks);
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      document.querySelector("#callbackTable tbody").innerHTML = "";
+    });
+
+    loadCallbacks(); // load on page start
+  </script>
+</body>
+</html>
